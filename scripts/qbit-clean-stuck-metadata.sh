@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Remove dead torrents and let Sonarr/Radarr retry.
 #
-# Dead = stuck fetching metadata for MAX_AGE_SECONDS, or stalled (no download
-# activity) for STALLED_MAX_AGE_SECONDS. A torrent tracked by Sonarr/Radarr is
+# Dead = stuck fetching metadata for MAX_AGE_SECONDS, stalled (no download
+# activity) for STALLED_MAX_AGE_SECONDS, or completed without any importable
+# file (fakes whose .exe qBittorrent excluded). A torrent tracked by Sonarr/Radarr is
 # removed through that app's queue with blocklist + redownload, so the app
 # searches for another release; deleting it only in qBittorrent would leave the
 # episode/movie missing with no retry. Untracked torrents are deleted in qBit.
@@ -51,10 +52,6 @@ dead="$(qbit_api GET torrents/info | jq -c \
            and ($now - (.last_activity // .added_on // $now)) >= $stall_age))
      | {hash: (.hash | ascii_upcase), name, state}]')"
 
-if [ "$dead" = "[]" ]; then
-  log "qbit-clean: no dead torrents"
-  exit 0
-fi
 log "qbit-clean: $(jq length <<<"$dead") dead torrent(s)"
 
 handled="[]"
@@ -66,11 +63,15 @@ for app in \
   [ -n "$key" ] || continue
   queue="$(arr_api "$key" GET "${url}/api/v3/queue?page=1&pageSize=5000&${extra}" | jq -c '.records')" \
     || { log "qbit-clean: ${name} queue unavailable; skipping it"; continue; }
-  # Queue records (one per episode for packs) belonging to dead torrents.
+  # Queue records (one per episode for packs) of dead torrents, plus completed
+  # fakes whose only files (e.g. .exe) qBittorrent excluded: the app waits on
+  # those forever instead of trying another release.
   # shellcheck disable=SC2016
   matches="$(jq -c --argjson dead "$dead" '
     [.[] | select(.downloadId != null) | (.downloadId | ascii_upcase) as $h
-     | select($dead | any(.hash == $h)) | {id, hash: $h, title}]' <<<"$queue")"
+     | select(($dead | any(.hash == $h))
+         or ([.statusMessages[]?.messages[]?] | any(startswith("No files found are eligible for import"))))
+     | {id, hash: $h, title}]' <<<"$queue")"
   [ "$matches" != "[]" ] || continue
   ids="$(jq -c '{ids: map(.id)}' <<<"$matches")"
   if arr_api "$key" DELETE "${url}/api/v3/queue/bulk?removeFromClient=true&blocklist=true&skipRedownload=false" \

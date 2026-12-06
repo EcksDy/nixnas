@@ -2,7 +2,8 @@
 # qBittorrent cleanup + missing-media retries
 #
 # qbit-clean-stuck-metadata (every 30 min): removes dead torrents (no metadata
-# after 30 min, or stalled with no activity for 24 h). Torrents tracked by
+# after 30 min, stalled with no activity for 24 h, or completed fakes with no
+# importable files). Torrents tracked by
 # Sonarr/Radarr go through their queue with blocklist + redownload, so the app
 # immediately searches for another release.
 #
