@@ -53,6 +53,8 @@ tokens (tskey-, cfat_, AWS keys, PRIVATE KEY blocks).
 ## Inventory
 
 - `gluetun_env` — ProtonVPN WireGuard + port forwarding settings.
+- `gluetun_search_env` — second ProtonVPN WireGuard device for the search VPN:
+  `WIREGUARD_PRIVATE_KEY=…` and `WIREGUARD_ADDRESSES=…` (one line each).
 - `cloudflare_env` — Cloudflare DNS-edit token for Traefik DNS-01 wildcard certs.
 - `tailscale_authkey` — reusable, non-ephemeral NAS auth key.
 - `r2_env` — Cloudflare R2 backup credentials and bucket.

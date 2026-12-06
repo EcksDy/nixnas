@@ -34,6 +34,8 @@ in
     secrets = lib.mkIf hasSecrets {
       # Gluetun / ProtonVPN
       "gluetun_env" = { };
+      # Second Proton WireGuard device for public indexer searches (gluetun-search)
+      "gluetun_search_env" = { };
       # Cloudflare DNS-01 token for Traefik (rendered as env file)
       "cloudflare_env" = { };
       # Tailscale auth key (raw)

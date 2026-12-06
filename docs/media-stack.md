@@ -21,7 +21,9 @@ hand-written module per service under `modules/media/`.
 | qBittorrent | Torrents | **yes** | LAN + Tailscale |
 | SABnzbd | Usenet | **yes** | LAN + Tailscale |
 | FlareSolverr | Cloudflare solver for Prowlarr | **yes** | internal |
+| FlareSolverr (search) | Cloudflare solver for public indexers | **search VPN** | internal |
 | Gluetun | ProtonVPN gateway | — | internal |
+| Gluetun (search) | Rotating ProtonVPN exit for public indexers | — | internal |
 | Recyclarr | TRaSH quality-profile sync | no | internal |
 | socket-proxy | Read-only Docker API for Traefik | — | internal |
 
@@ -38,6 +40,21 @@ reproducible rebuilds — bump deliberately, then rebuild.
   internet (no leaks).
 - Always-up resilience: Gluetun healthcheck self-restarts on VPN failure; dependent
   containers are bound to Gluetun's lifecycle (systemd) so they restart with it.
+- qBittorrent is also bound to the VPN interface (`tun0`), so it cannot use another route.
+
+### Search VPN (`gluetun-search`)
+
+Public indexers search through a **second** ProtonVPN exit, so blocks and rate limits
+on shared VPN IPs never touch torrents or private trackers:
+
+- `gluetun-search` (172.20.0.17) runs Gluetun's HTTP proxy (`:8888`) and hosts
+  `flaresolverr-search` (`:8191`) in its namespace, on the same exit IP.
+- `arr-reconcile` adds both as Prowlarr proxies on tag `searchvpn` and tags every
+  **public** indexer with it. Private indexers keep the stable torrent exit.
+- `search-vpn-rotate.timer` checks every 5 minutes. When a routed indexer has failed
+  since the last rotation, it moves the exit to another server (at most every 30
+  minutes) and re-tests the failed indexers. Log: `journalctl -u search-vpn-rotate`.
+- Busy indexers are throttled in Prowlarr (20 queries/hour); 1337x is search-only.
 
 ## Hardware transcoding
 
@@ -112,7 +129,8 @@ journalctl -u arr-reconcile.service -f
 connections via `config.ini` before first start (idempotent).
 
 **FlareSolverr** shares gluetun's namespace; add it as a proxy in Prowlarr at
-`http://localhost:8191` and tag Cloudflare-protected indexers.
+`http://localhost:8191` and tag Cloudflare-protected **private** indexers. Public
+indexers get `flaresolverr-search` automatically (see Search VPN).
 
 **Seerr**: once you create the admin user in its UI and add `SEERR_API_KEY` to
 sops, the reconcile links/updates Sonarr, Sonarr-Anime, and Radarr automatically and

@@ -31,14 +31,25 @@ rec {
       autoStart = true;
     };
 
-  # A container sharing gluetun's network namespace (VPN sidecar).
-  # No own IP; ports must be published on gluetun.
-  viaGluetun = { extraOptions ? [ ], ... }@args:
-    args // {
-      dependsOn = (args.dependsOn or [ ]) ++ [ "gluetun" ];
-      extraOptions = [ "--network=container:gluetun" ] ++ extraOptions;
+  # A container sharing a Gluetun network namespace (VPN sidecar).
+  # No own IP; ports must be opened on the Gluetun container.
+  viaGluetun = { via ? "gluetun", extraOptions ? [ ], ... }@args:
+    (builtins.removeAttrs args [ "via" ]) // {
+      dependsOn = (args.dependsOn or [ ]) ++ [ via ];
+      extraOptions = [ "--network=container:${via}" ] ++ extraOptions;
       autoStart = true;
     };
+
+  # ExecStartPost for a `docker run` unit: systemd marks it active before Docker
+  # creates the container, so sidecars could not yet join its network namespace.
+  waitForContainer = name: "${pkgs.writeShellScript "wait-for-${name}-container" ''
+    for _ in $(${pkgs.coreutils}/bin/seq 1 300); do
+      [ "$(${pkgs.docker}/bin/docker inspect --format '{{.State.Running}}' ${name} 2>/dev/null)" = true ] && exit 0
+      ${pkgs.coreutils}/bin/sleep 0.1
+    done
+    echo '${name} container did not become ready within 30 seconds' >&2
+    exit 1
+  ''}";
 
   # Traefik labels for a service routed at <name>.<domain> on <port>.
   traefikLabels = { name, port }: {

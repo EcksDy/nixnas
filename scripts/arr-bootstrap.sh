@@ -473,10 +473,64 @@ prowlarr_throttle_indexers() {
     fi
   done
 }
+
+# Route public indexers through the search VPN (modules/media/gluetun-search.nix):
+# its HTTP proxy plus its own FlareSolverr, both on tag `searchvpn`. Private
+# indexers keep the stable torrent VPN exit. Skipped until the proxy works.
+SEARCH_VPN_IP="172.20.0.17"
+prowlarr_search_vpn() {
+  local key="${PROWLARR_API_KEY:-}" url="${PROWLARR_URL}/api/v1" tag flare proxies want name id out
+  if ! curl -fsS -m 20 -o /dev/null -x "http://${SEARCH_VPN_IP}:8888" https://www.cloudflare.com/cdn-cgi/trace; then
+    log "prowlarr: search VPN proxy not reachable; public indexers left unchanged"
+    return 0
+  fi
+  tag="$(prowlarr_tag_id searchvpn || true)"
+  [ -n "$tag" ] || tag="$(api "$key" POST "$url/tag" '{"label":"searchvpn"}' | jq -r .id)"
+  flare="$(prowlarr_tag_id flare || true)"
+
+  proxies="$(api "$key" GET "$url/indexerproxy")"
+  for want in \
+    "$(jq -nc --arg ip "$SEARCH_VPN_IP" --argjson t "$tag" '{name:"Search VPN", implementation:"Http",
+        configContract:"HttpSettings", tags:[$t], fields:[{name:"host",value:$ip},{name:"port",value:8888},
+        {name:"username",value:""},{name:"password",value:""}]}')" \
+    "$(jq -nc --arg ip "$SEARCH_VPN_IP" --argjson t "$tag" '{name:"FlareSolverr (search VPN)",
+        implementation:"FlareSolverr", configContract:"FlareSolverrSettings", tags:[$t],
+        fields:[{name:"host",value:("http://" + $ip + ":8191/")},{name:"requestTimeout",value:60}]}')"; do
+    name="$(jq -r .name <<<"$want")"
+    id="$(jq -r --arg n "$name" '.[] | select(.name == $n) | .id' <<<"$proxies" | head -n1)"
+    if [ -n "$id" ]; then
+      if out="$(api "$key" PUT "$url/indexerproxy/$id?forceSave=true" "$(jq -c --argjson id "$id" '. + {id:$id}' <<<"$want")" 2>&1)"; then
+        log "  prowlarr: update proxy ${name}"
+      else
+        log "  WARN prowlarr: update proxy ${name}: $(printf '%s' "$out" | summarize_error)"
+      fi
+    elif out="$(api "$key" POST "$url/indexerproxy?forceSave=true" "$want" 2>&1)"; then
+      log "  prowlarr: create proxy ${name}"
+    else
+      log "  WARN prowlarr: create proxy ${name}: $(printf '%s' "$out" | summarize_error)"
+    fi
+  done
+
+  # Public: add searchvpn, drop the stable-exit FlareSolverr tag. Others: no searchvpn.
+  api "$key" GET "$url/indexer" | jq -c --argjson t "$tag" --argjson flare "${flare:-null}" '
+    .[] | .tags as $old
+    | (if .privacy == "public" then ($old - [$flare] + [$t] | unique) else ($old - [$t]) end) as $new
+    | select(($old | sort) != ($new | sort)) | .tags = $new' |
+  while IFS= read -r indexer; do
+    id="$(jq -r .id <<<"$indexer")"; name="$(jq -r .name <<<"$indexer")"
+    if out="$(api "$key" PUT "$url/indexer/$id?forceSave=true" "$indexer" 2>&1)"; then
+      log "  prowlarr: route ${name} via $(jq -r 'if .privacy == "public" then "search VPN" else "torrent VPN" end' <<<"$indexer")"
+    else
+      log "  WARN prowlarr: retag ${name}: $(printf '%s' "$out" | summarize_error)"
+    fi
+  done
+}
+
 if wait_up "prowlarr" "$PROWLARR_URL" "${PROWLARR_API_KEY:-}" "v1"; then
   reconcile "${PROWLARR_API_KEY:-}" "$PROWLARR_URL" "applications" "name" \
     "$(prowlarr_apps_desired)" "v1"
   prowlarr_throttle_indexers || log "WARN prowlarr: indexer throttling incomplete"
+  prowlarr_search_vpn || log "WARN prowlarr: search VPN routing incomplete"
   log "note: indexers are NOT managed here — add them in the Prowlarr UI (with matching tv/anime/movies tags)."
 fi
 

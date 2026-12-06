@@ -8,8 +8,9 @@
 # Static IP plan (172.20.0.0/24):
 #   .2 socket-proxy   .3 gluetun      .4 jellyfin    .5 seerr
 #   .10 sonarr        .11 sonarr-anime .12 radarr    .13 unused (lidarr disabled)
-#   .14 prowlarr(vpn) .15 bazarr       .16 recyclarr
-#   qbittorrent/sabnzbd share gluetun's namespace (no own IP)
+#   .14 prowlarr(vpn) .15 bazarr       .16 recyclarr  .17 gluetun-search
+#   qbittorrent/sabnzbd/prowlarr/flaresolverr share gluetun's namespace;
+#   flaresolverr-search shares gluetun-search's (no own IPs)
 # ================================================================
 { config, lib, pkgs, ... }:
 let
@@ -20,6 +21,7 @@ in
 {
   imports = [
     ./gluetun.nix
+    ./gluetun-search.nix
     ./downloaders.nix
     ./arr.nix
     ./flaresolverr.nix
