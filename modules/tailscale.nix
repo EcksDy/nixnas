@@ -21,10 +21,10 @@ in
     # Pin upstream security fixes without updating the host package set.
     package = pkgs.stdenvNoCC.mkDerivation {
       pname = "tailscale";
-      version = "1.104.4";
+      version = "1.106.4";
       src = pkgs.fetchurl {
-        url = "https://dl.tailscale.com/stable/tailscale_1.104.4_amd64.tgz";
-        sha256 = "624ea093d47d62cf56f17b8332d74b8decda4a1faa610ebc60a1de334b2b3dc9";
+        url = "https://dl.tailscale.com/stable/tailscale_1.106.4_amd64.tgz";
+        sha256 = "b2ed0c7b6109669d690ceef57e9112a0fc24f45c5cafacdc2ae999a91d1050f1";
       };
       nativeBuildInputs = [ pkgs.makeWrapper ];
       dontConfigure = true;
@@ -45,8 +45,8 @@ in
       '';
       doInstallCheck = true;
       installCheckPhase = ''
-        $out/bin/tailscale version | grep -Fx 1.104.4
-        $out/bin/tailscaled --version | grep -Fx 1.104.4
+        $out/bin/tailscale version | grep -Fx 1.106.4
+        $out/bin/tailscaled --version | grep -Fx 1.106.4
       '';
       meta.mainProgram = "tailscale";
     };
