@@ -84,7 +84,7 @@
       default = {
         gluetun      = "qmcgaw/gluetun:v3.41.3";
         socketProxy  = "lscr.io/linuxserver/socket-proxy:3.4.7-r0-ls103";
-        qbittorrent  = "lscr.io/linuxserver/qbittorrent:5.2.4_v2.0.15-ls480";
+        qbittorrent  = "lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491";
         sabnzbd      = "lscr.io/linuxserver/sabnzbd:5.1.3-ls284";
         sonarr       = "lscr.io/linuxserver/sonarr:4.0.20.3014-ls8";
         radarr       = "lscr.io/linuxserver/radarr:6.4.4.10685-ls321";
