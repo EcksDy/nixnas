@@ -1,34 +1,73 @@
 # ================================================================
-# qBittorrent cleanup – remove stale metadata-only downloads
+# qBittorrent cleanup + missing-media retries
 #
-# Every 30 minutes, deletes torrents stuck in metadata download for >30 minutes. This is intentionally
-# qBit-only: Sonarr/Radarr keep the item monitored and can grab another release via
-# normal RSS/search, but we do not blocklist or trigger searches here.
+# qbit-clean-stuck-metadata (every 30 min): removes dead torrents (no metadata
+# after 30 min, or stalled with no activity for 24 h). Torrents tracked by
+# Sonarr/Radarr go through their queue with blocklist + redownload, so the app
+# immediately searches for another release.
+#
+# arr-missing-search (every 2 days): Sonarr/Radarr only search on add and via
+# RSS, so episodes/movies missed by dead torrents, indexer outages, or offline
+# time stay missing. This re-searches all monitored missing items; Sonarr batches
+# by season and starts with the least recently searched.
 # ================================================================
 { config, lib, pkgs, ... }:
 let
   hasSecret = builtins.pathExists ../../secrets/arr.yaml;
 in
-{
-  systemd.services.qbit-clean-stuck-metadata = lib.mkIf hasSecret {
-    description = "Delete qBittorrent torrents stuck downloading metadata";
+lib.mkIf hasSecret {
+  systemd.services.qbit-clean-stuck-metadata = {
+    description = "Remove dead qBittorrent torrents and let Sonarr/Radarr retry";
     after = [ "docker-qbittorrent.service" ];
     wants = [ "docker-qbittorrent.service" ];
-    path = [ pkgs.curl pkgs.jq pkgs.coreutils pkgs.gawk ];
+    path = [ pkgs.curl pkgs.jq pkgs.coreutils ];
     serviceConfig = {
       Type = "oneshot";
       User = "media";
       Group = "media";
-      Environment = "QBIT_METADATA_MAX_AGE_SECONDS=1800";
+      Environment = [
+        "QBIT_METADATA_MAX_AGE_SECONDS=1800"
+        "QBIT_STALLED_MAX_AGE_SECONDS=86400"
+      ];
     };
     script = builtins.readFile ../../scripts/qbit-clean-stuck-metadata.sh;
   };
 
-  systemd.timers.qbit-clean-stuck-metadata = lib.mkIf hasSecret {
+  systemd.timers.qbit-clean-stuck-metadata = {
     wantedBy = [ "timers.target" ];
     timerConfig = {
       OnBootSec = "10min";
       OnUnitActiveSec = "30min";
+      Persistent = true;
+    };
+  };
+
+  systemd.services.arr-missing-search = {
+    description = "Search Sonarr/Radarr for monitored missing episodes and movies";
+    path = [ pkgs.curl pkgs.coreutils ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "media";
+      Group = "media";
+    };
+    script = ''
+      set -euo pipefail
+      . /run/secrets/bootstrap_env
+      cmd() {
+        curl -fsS -m 30 --variable "apiKey=$2" --expand-header "X-Api-Key: {{apiKey}}" \
+          -H 'Content-Type: application/json' -d "$3" "$1/api/v3/command" >/dev/null \
+          && echo "queued $3 on $1" || echo "WARN: $3 failed on $1"
+      }
+      cmd http://172.20.0.10:8989 "''${SONARR_API_KEY:-}" '{"name":"MissingEpisodeSearch","monitored":true}'
+      cmd http://172.20.0.11:8989 "''${SONARR_ANIME_API_KEY:-}" '{"name":"MissingEpisodeSearch","monitored":true}'
+      cmd http://172.20.0.12:7878 "''${RADARR_API_KEY:-}" '{"name":"MissingMoviesSearch"}'
+    '';
+  };
+
+  systemd.timers.arr-missing-search = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*-*-01/2 05:00:00";
       Persistent = true;
     };
   };

@@ -446,7 +446,8 @@ prowlarr_apps_desired() {
 
 # Throttle indexers that rate-limit or block shared VPN IPs. Indexers stay
 # user-managed; only these settings are enforced. 1337x RSS paging was ~23
-# queries/hour, so it is search-only (other indexers cover RSS).
+# queries/hour, so it is search-only (other indexers cover RSS). LimeTorrents
+# and Knaben grabs often never start (dead torrents), so they lose ties.
 prowlarr_throttle_indexers() {
   local key="${PROWLARR_API_KEY:-}" url="${PROWLARR_URL}/api/v1" profile_id
   profile_id="$(api "$key" GET "$url/appprofile" | jq -r '.[] | select(.name=="Search only") | .id' | head -n1)"
@@ -456,12 +457,14 @@ prowlarr_throttle_indexers() {
       | jq -r .id)" || { log "WARN prowlarr: failed to create Search only profile"; return 0; }
   fi
   api "$key" GET "$url/indexer" | jq -c --argjson pid "$profile_id" '
-    {"1337x": {limit: 20, searchOnly: true}, "AnimeZ": {limit: 20}, "NoNaMe Club": {limit: 20}} as $tuning
+    {"1337x": {limit: 20, searchOnly: true}, "AnimeZ": {limit: 20}, "NoNaMe Club": {limit: 20},
+     "LimeTorrents": {priority: 40}, "Knaben": {priority: 40}} as $tuning
     | .[] | select($tuning[.name]) | $tuning[.name] as $want
-    | .fields |= map(
+    | if $want.limit then .fields |= map(
         if .name == "baseSettings.queryLimit" then .value = $want.limit
         elif .name == "baseSettings.limitsUnit" then .value = 1  # per hour
-        else . end)
+        else . end) else . end
+    | if $want.priority then .priority = $want.priority else . end  # default 25; higher = later
     | if $want.searchOnly then .appProfileId = $pid else . end' |
   while IFS= read -r indexer; do
     local id name out
