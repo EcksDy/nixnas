@@ -219,6 +219,8 @@ EOF
     use_category_paths_in_manual_mode:true,
     upnp:false,
     webtorrent_stun_server:"", # qBit has no WebTorrent toggle; skip STUN discovery.
+    autorun_on_torrent_added_enabled:true, # Strip ws/wss trackers: the only WebTorrent entry point.
+    autorun_on_torrent_added_program:"/usr/local/bin/strip-webtorrent-trackers %K",
     bypass_local_auth:true,
     bypass_auth_subnet_whitelist_enabled:true,
     bypass_auth_subnet_whitelist:"172.20.0.0/24",
@@ -251,7 +253,7 @@ EOF
     excluded_file_names:$excluded
   }')"
   qbit_api POST app/setPreferences --data-urlencode "json=${prefs}" >/dev/null
-  log "qbit: paths, categories, limits, ratio-2 stop policy, speed schedule, proxied auth bypass, WebUI validation, UPnP, WebTorrent STUN, and exclusions configured"
+  log "qbit: paths, categories, limits, ratio-2 stop policy, speed schedule, proxied auth bypass, WebUI validation, UPnP, WebTorrent off, and exclusions configured"
 }
 
 qbit_ensure_category() {

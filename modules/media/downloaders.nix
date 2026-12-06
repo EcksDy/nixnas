@@ -38,6 +38,16 @@ let
     set_conf 'WebUI\\ServerDomains' '*'
     chown abc:abc "$conf"
   '';
+  # qBittorrent has no WebTorrent switch; libtorrent uses WebRTC only through
+  # ws/wss trackers, so strip those as soon as a torrent is added ($1 = torrent ID).
+  stripWebTorrentTrackers = pkgs.writeScript "strip-webtorrent-trackers" ''
+    #!/bin/sh
+    api=http://127.0.0.1:8081/api/v2
+    urls=$(curl -fsS "$api/torrents/trackers?hash=$1" \
+      | grep -o '"url":"wss\{0,1\}://[^"]*"' | sed 's/^"url":"//; s/"$//' | paste -sd '|' -)
+    [ -z "$urls" ] || curl -fsS -X POST --data-urlencode "hash=$1" --data-urlencode "urls=$urls" \
+      "$api/torrents/removeTrackers"
+  '';
   sabnzbdInit = pkgs.writeShellScript "sabnzbd-init-config" ''
     set -euo pipefail
 
@@ -109,6 +119,7 @@ in
         (ml.configVol "qbittorrent")
         ml.dataVol
         "${qbitInit}:/custom-cont-init.d/10-qbittorrent-config:ro"
+        "${stripWebTorrentTrackers}:/usr/local/bin/strip-webtorrent-trackers:ro"
       ];
     };
 
