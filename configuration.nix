@@ -1,4 +1,4 @@
-{ config, pkgs, lib, securityPkgs, ... }:
+{ config, pkgs, lib, ... }:
 
 let
   ugreenctl = pkgs.stdenvNoCC.mkDerivation {
@@ -29,7 +29,7 @@ in
   # ============================================================
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
-  boot.kernelPackages = securityPkgs.linuxPackages_6_18;
+  boot.kernelPackages = pkgs.linuxPackages_6_18;
 
 
   # ============================================================
@@ -255,13 +255,16 @@ in
   # ============================================================
   virtualisation.docker = {
     enable = true;
-    # Backport https://github.com/NixOS/nixpkgs/pull/575483 without changing the host lock.
-    package = securityPkgs.docker.override {
-      version = "29.9.1";
-      cliRev = "v29.9.1";
-      cliHash = "sha256-VPFDP86mR2hvGVyVN2jfcG1yQK1B9Rzagjbjp/eSZn8=";
-      mobyRev = "docker-v29.9.1";
-      mobyHash = "sha256-HG4lS0ltOLQJJGbei2soA08sj+fG0zgZI8YBVocMb5s=";
+    # Docker 29.10.1 security release, pinned as in Nixpkgs master until the
+    # stable channel ships it.
+    package = pkgs.docker.override {
+      version = "29.10.1";
+      cliRev = "v29.10.1";
+      cliHash = "sha256-bTOrXDoN+wGCIsPyglxQby9Ix7E7HW+/tzo1MRLvjxE=";
+      mobyRev = "docker-v29.10.1";
+      mobyHash = "sha256-Eww36dviOrGxWTY4t66eEvGc4bONzr3Y/o22lKI6yhU=";
+      runcRev = "v1.5.3";
+      runcHash = "sha256-4BbLZtIjX1UXDHTbi5dH9MhtGmGDVTzMztOiIZolrZk=";
       containerdRev = "v2.4.2";
       containerdHash = "sha256-RP1qn/dlfVCAwe3ZxASStzGZmuYwdUVwfPGG8XByNNk=";
     };

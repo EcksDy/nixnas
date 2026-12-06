@@ -3,8 +3,6 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    # Only explicitly selected services and the kernel use this package set.
-    security-nixpkgs.url = "github:NixOS/nixpkgs/e5760179995aca4060ef511e5cb51084c8a316bd";
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -15,10 +13,9 @@
     };
   };
 
-  outputs = { self, nixpkgs, security-nixpkgs, disko, sops-nix, ... }: {
+  outputs = { self, nixpkgs, disko, sops-nix, ... }: {
     nixosConfigurations.nixnas = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
-      specialArgs.securityPkgs = import security-nixpkgs { system = "x86_64-linux"; };
       modules = [
         disko.nixosModules.disko
         sops-nix.nixosModules.sops
