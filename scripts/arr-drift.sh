@@ -26,6 +26,7 @@ log() { printf '[drift] %s\n' "$*"; }
 SECRET_RE='apikey|api_key|passkey|password|token|secret|cookie|rsskey|authkey'
 
 # jq filter: drop secret keys, redact secret settings values, sort deterministically.
+# shellcheck disable=SC2016 # $re is a jq variable, not a shell expansion.
 SCRUB='
   def secret: ascii_downcase | test($re);
   walk(
@@ -38,6 +39,7 @@ SCRUB='
 '
 
 # Refuse to keep a snapshot if any secret-named settings value survived.
+# shellcheck disable=SC2016 # $re is a jq variable, not a shell expansion.
 SCRUBBED='
   [.. | objects
       | select((.name? | type) == "string" and (.name | ascii_downcase | test($re)))
