@@ -13,6 +13,7 @@
 set -euo pipefail
 
 OUT="${OUT:-/etc/nixos/state-snapshots}"
+umask 077
 mkdir -p "$OUT"
 
 # shellcheck disable=SC1091
@@ -20,19 +21,28 @@ mkdir -p "$OUT"
 
 log() { printf '[drift] %s\n' "$*"; }
 
-# jq filter: drop volatile/secret fields, sort deterministically.
-# Removes apiKey/password/token-ish fields recursively.
+# Secret-looking names, matched case-insensitively against JSON keys and the
+# `name` of Servarr `{name, value}` settings fields.
+SECRET_RE='apikey|api_key|passkey|password|token|secret|cookie|rsskey|authkey'
+
+# jq filter: drop secret keys, redact secret settings values, sort deterministically.
 SCRUB='
-  def scrub:
-    walk(
-      if type=="object" then
-        with_entries(
-          select(.key |
-            ascii_downcase |
-            test("apikey|password|token|secret|cookie") | not)
-        )
-      else . end);
-  scrub
+  def secret: ascii_downcase | test($re);
+  walk(
+    if type == "object" then
+      with_entries(select(.key | secret | not))
+      | if (.name? | type) == "string" and (.name | secret) and has("value")
+        then .value = "[REDACTED]"
+        else . end
+    else . end)
+'
+
+# Refuse to keep a snapshot if any secret-named settings value survived.
+SCRUBBED='
+  [.. | objects
+      | select((.name? | type) == "string" and (.name | ascii_downcase | test($re)))
+      | select(has("value") and .value != "[REDACTED]")]
+  | length == 0
 '
 
 # fetch + normalize one endpoint to a stable file
@@ -40,12 +50,13 @@ snap() {
   local app="$1" url="$2" key="$3" ep="$4" apiver="${5:-v3}"
   local dest="$OUT/${app}.${ep//\//_}.json"
   if curl -fsS -H "X-Api-Key: ${key}" "${url}/api/${apiver}/${ep}" 2>/dev/null \
-      | jq -S "${SCRUB}" > "$dest.tmp" 2>/dev/null; then
+      | jq -S --arg re "$SECRET_RE" "${SCRUB}" > "$dest.tmp" 2>/dev/null \
+      && jq -e --arg re "$SECRET_RE" "${SCRUBBED}" "$dest.tmp" >/dev/null; then
     mv -f "$dest.tmp" "$dest"
     log "  ${app}/${ep}"
   else
     rm -f "$dest.tmp"
-    log "  ${app}/${ep} unreachable, skipped"
+    log "  ${app}/${ep} unreachable or not scrubbed, skipped"
   fi
 }
 
