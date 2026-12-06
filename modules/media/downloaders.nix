@@ -102,7 +102,8 @@ in
       image = config.nixnas.images.qbittorrent;
       environment = ml.lsioEnv // {
         WEBUI_PORT = "8081";
-        TORRENTING_PORT = "6881";
+        # No TORRENTING_PORT: LSIO passes it as --torrenting-port on every start,
+        # overwriting the VPN-forwarded port that Gluetun only pushes on change.
       };
       volumes = [
         (ml.configVol "qbittorrent")
