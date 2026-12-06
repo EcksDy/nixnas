@@ -33,7 +33,11 @@ lib.mkIf hasSecret {
         VPN_SERVICE_PROVIDER = "protonvpn";
         VPN_TYPE = "wireguard";
         # A broad server pool, so each rotation is likely to land on a new IP.
-        SERVER_COUNTRIES = "Netherlands,Switzerland,Germany,Sweden,Iceland,Denmark,Norway,Austria";
+        SERVER_COUNTRIES = lib.concatStringsSep "," [
+          # Nearest to the NAS (25-43 ms measured from home), then the wider pool.
+          "Georgia" "Bulgaria" "Romania" "Azerbaijan" "Greece" "Serbia" "Moldova"
+          "Austria" "Switzerland" "Netherlands" "Denmark" "Sweden" "Germany" "Norway" "Iceland"
+        ];
         HTTPPROXY = "on";
         # Prowlarr uses the proxy (8888) and FlareSolverr (8191); the rotation
         # timer uses the API-key protected control server (8000).
