@@ -217,6 +217,8 @@ EOF
     temp_path_enabled:true,
     torrent_content_layout:"Subfolder",
     use_category_paths_in_manual_mode:true,
+    current_network_interface:"tun0", # Gluetun VPN_INTERFACE: no BitTorrent traffic outside the VPN.
+    current_interface_address:"",
     upnp:false,
     webtorrent_stun_server:"", # qBit has no WebTorrent toggle; skip STUN discovery.
     autorun_on_torrent_added_enabled:true, # Strip ws/wss trackers: the only WebTorrent entry point.
@@ -253,7 +255,7 @@ EOF
     excluded_file_names:$excluded
   }')"
   qbit_api POST app/setPreferences --data-urlencode "json=${prefs}" >/dev/null
-  log "qbit: paths, categories, limits, ratio-2 stop policy, speed schedule, proxied auth bypass, WebUI validation, UPnP, WebTorrent off, and exclusions configured"
+  log "qbit: paths, categories, limits, ratio-2 stop policy, VPN interface binding, speed schedule, proxied auth bypass, WebUI validation, UPnP, WebTorrent off, and exclusions configured"
 }
 
 qbit_ensure_category() {
