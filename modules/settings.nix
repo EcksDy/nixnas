@@ -85,14 +85,14 @@
         gluetun      = "qmcgaw/gluetun:v3.41.3";
         socketProxy  = "lscr.io/linuxserver/socket-proxy:3.4.7-r0-ls103";
         qbittorrent  = "lscr.io/linuxserver/qbittorrent:5.2.4_v2.0.15-ls480";
-        sabnzbd      = "lscr.io/linuxserver/sabnzbd:5.1.3-ls277";
-        sonarr       = "lscr.io/linuxserver/sonarr:4.0.20.3014-ls329";
+        sabnzbd      = "lscr.io/linuxserver/sabnzbd:5.1.3-ls284";
+        sonarr       = "lscr.io/linuxserver/sonarr:4.0.20.3014-ls8";
         radarr       = "lscr.io/linuxserver/radarr:6.4.4.10685-ls321";
         lidarr       = "lscr.io/linuxserver/lidarr:3.1.0";
         prowlarr     = "lscr.io/linuxserver/prowlarr:2.6.5.5623-ls163";
-        bazarr       = "lscr.io/linuxserver/bazarr:v1.6.2-ls368";
+        bazarr       = "lscr.io/linuxserver/bazarr:v1.6.2-ls375";
         flaresolverr = "ghcr.io/flaresolverr/flaresolverr:v3.5.2";
-        jellyfin     = "lscr.io/linuxserver/jellyfin:12.2ubu2604-ls54";
+        jellyfin     = "lscr.io/linuxserver/jellyfin:12.4ubu2604-ls62";
         seerr        = "ghcr.io/seerr-team/seerr:v3.5.2";
         recyclarr    = "ghcr.io/recyclarr/recyclarr:8.8.0";
       };
