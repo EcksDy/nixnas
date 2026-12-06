@@ -444,9 +444,39 @@ prowlarr_apps_desired() {
     ]'
 }
 
+# Throttle indexers that rate-limit or block shared VPN IPs. Indexers stay
+# user-managed; only these settings are enforced. 1337x RSS paging was ~23
+# queries/hour, so it is search-only (other indexers cover RSS).
+prowlarr_throttle_indexers() {
+  local key="${PROWLARR_API_KEY:-}" url="${PROWLARR_URL}/api/v1" profile_id
+  profile_id="$(api "$key" GET "$url/appprofile" | jq -r '.[] | select(.name=="Search only") | .id' | head -n1)"
+  if [ -z "$profile_id" ]; then
+    profile_id="$(api "$key" POST "$url/appprofile" \
+      '{"name":"Search only","enableRss":false,"enableAutomaticSearch":true,"enableInteractiveSearch":true,"minimumSeeders":1}' \
+      | jq -r .id)" || { log "WARN prowlarr: failed to create Search only profile"; return 0; }
+  fi
+  api "$key" GET "$url/indexer" | jq -c --argjson pid "$profile_id" '
+    {"1337x": {limit: 20, searchOnly: true}, "AnimeZ": {limit: 20}, "NoNaMe Club": {limit: 20}} as $tuning
+    | .[] | select($tuning[.name]) | $tuning[.name] as $want
+    | .fields |= map(
+        if .name == "baseSettings.queryLimit" then .value = $want.limit
+        elif .name == "baseSettings.limitsUnit" then .value = 1  # per hour
+        else . end)
+    | if $want.searchOnly then .appProfileId = $pid else . end' |
+  while IFS= read -r indexer; do
+    local id name out
+    id="$(jq -r .id <<<"$indexer")"; name="$(jq -r .name <<<"$indexer")"
+    if out="$(api "$key" PUT "$url/indexer/$id?forceSave=true" "$indexer" 2>&1)"; then
+      log "  prowlarr: throttled ${name}"
+    else
+      log "  WARN prowlarr: throttling ${name} failed: $(printf '%s' "$out" | summarize_error)"
+    fi
+  done
+}
 if wait_up "prowlarr" "$PROWLARR_URL" "${PROWLARR_API_KEY:-}" "v1"; then
   reconcile "${PROWLARR_API_KEY:-}" "$PROWLARR_URL" "applications" "name" \
     "$(prowlarr_apps_desired)" "v1"
+  prowlarr_throttle_indexers || log "WARN prowlarr: indexer throttling incomplete"
   log "note: indexers are NOT managed here — add them in the Prowlarr UI (with matching tv/anime/movies tags)."
 fi
 
