@@ -94,7 +94,7 @@
         flaresolverr = "ghcr.io/flaresolverr/flaresolverr:v3.5.2";
         jellyfin     = "lscr.io/linuxserver/jellyfin:12.4ubu2604-ls62";
         seerr        = "ghcr.io/seerr-team/seerr:v3.5.2";
-        recyclarr    = "ghcr.io/recyclarr/recyclarr:8.8.1";
+        recyclarr    = "ghcr.io/recyclarr/recyclarr:9.0.0";
       };
     };
   };

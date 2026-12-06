@@ -6,7 +6,8 @@
 # sourced from /run/secrets/bootstrap_env passed to the container. Recyclarr v8
 # uses guide-backed quality profiles by TRaSH ID (not legacy include templates).
 #
-# Runs daily (CRON_SCHEDULE). Manual sync:
+# Recyclarr v9 runs as a server that syncs daily at midnight (its default).
+# Manual sync:
 #   docker exec recyclarr recyclarr sync
 #
 # Runs as media:media so /apps/config/recyclarr remains owned by the project
@@ -102,11 +103,10 @@ in
   virtualisation.oci-containers.containers.recyclarr = ml.onNet {
     image = config.nixnas.images.recyclarr;
     ip = "172.20.0.16";
-    environment = {
-      TZ = cfg.timezone;
-      CRON_SCHEDULE = "@daily";
-    };
-    environmentFiles = lib.optional hasSecret "/run/secrets/bootstrap_env";
+    environment.TZ = cfg.timezone;
+    environmentFiles =
+      lib.optional hasSecret "/run/secrets/bootstrap_env"
+      ++ [ "/run/recyclarr/env" ];
     extraOptions = [
       "--user=${toString cfg.mediaUid}:${toString cfg.mediaGid}"
     ];
@@ -114,5 +114,24 @@ in
       "${cfg.appsDir}/recyclarr:/config"
       "${ymlFile}:/config/recyclarr.yml:ro"
     ];
+  };
+
+  # The v9 server requires an API key for its own CLI. Nothing outside the
+  # container uses it, so a fresh random key per boot is enough.
+  systemd.services.recyclarr-env = {
+    description = "Generate Recyclarr server API key";
+    before = [ "docker-recyclarr.service" ];
+    requiredBy = [ "docker-recyclarr.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      set -eu
+      install -d -m 0700 /run/recyclarr
+      umask 077
+      [ -s /run/recyclarr/env ] || printf 'RECYCLARR_API_KEY=%s\n' \
+        "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" > /run/recyclarr/env
+    '';
   };
 }
