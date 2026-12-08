@@ -26,8 +26,8 @@
 
     timezone = lib.mkOption {
       type = lib.types.str;
-      default = "Europe/Berlin";
-      description = "Timezone passed to containers (TZ env).";
+      default = "Asia/Tbilisi";
+      description = "Timezone for the host and containers (TZ env).";
     };
 
     mediaUid = lib.mkOption {
