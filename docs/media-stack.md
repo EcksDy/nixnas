@@ -52,9 +52,13 @@ on shared VPN IPs never touch torrents or private trackers:
 - `arr-reconcile` adds both as Prowlarr proxies on tag `searchvpn` and tags every
   **public** indexer with it. Private indexers keep the stable torrent exit.
 - `search-vpn-rotate.timer` checks every 5 minutes. When a routed indexer has failed
-  since the last rotation, it moves the exit to another server (at most every 30
-  minutes) and re-tests the failed indexers. Log: `journalctl -u search-vpn-rotate`.
-- Busy indexers are throttled in Prowlarr (20 queries/hour); 1337x is search-only.
+  since the last rotation, it moves the exit to another server and re-tests the failed
+  indexers. A recovery keeps the cooldown at 30 minutes; if nothing recovers (site down,
+  not a block) the cooldown doubles up to 8 hours. Log: `journalctl -u search-vpn-rotate`.
+- Busy indexers are throttled in Prowlarr per hour (1337x and NoNaMe Club 20, AnimeZ 40);
+  1337x is search-only. LimeTorrents and Knaben have lower priority.
+- qBittorrent downloads at up to 2620 KiB/s by day and unlimited 01:00–08:00
+  (Asia/Tbilisi).
 
 ## Hardware transcoding
 

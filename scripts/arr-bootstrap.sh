@@ -241,7 +241,7 @@ EOF
     max_ratio_act:0, # stop torrents; Servarr removes them afterward
     max_seeding_time_enabled:false,
     max_inactive_seeding_time_enabled:false,
-    dl_limit:5365760, # 5240 KiB/s; API values are bytes/s
+    dl_limit:2682880, # 2620 KiB/s (daytime); API values are bytes/s
     up_limit:1024000, # 1000 KiB/s
     alt_dl_limit:0,
     alt_up_limit:0,
@@ -457,7 +457,7 @@ prowlarr_throttle_indexers() {
       | jq -r .id)" || { log "WARN prowlarr: failed to create Search only profile"; return 0; }
   fi
   api "$key" GET "$url/indexer" | jq -c --argjson pid "$profile_id" '
-    {"1337x": {limit: 20, searchOnly: true}, "AnimeZ": {limit: 20}, "NoNaMe Club": {limit: 20},
+    {"1337x": {limit: 20, searchOnly: true}, "AnimeZ": {limit: 40}, "NoNaMe Club": {limit: 20},
      "LimeTorrents": {priority: 40}, "Knaben": {priority: 40}} as $tuning
     | .[] | select($tuning[.name]) | $tuning[.name] as $want
     | if $want.limit then .fields |= map(
