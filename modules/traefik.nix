@@ -36,11 +36,19 @@ let
           service = "sabnzbd";
           tls.certresolver = "cloudflare";
         };
+        # LAN container image cache (modules/image-cache.nix).
+        imageCache = {
+          rule = "Host(`cache.${cfg.domain}`)";
+          entrypoints = [ "websecure" ];
+          service = "image-cache";
+          tls.certresolver = "cloudflare";
+        };
       };
       services = {
         prowlarr.loadbalancer.servers = [{ url = "http://${gluetunIP}:9696"; }];
         qbittorrent.loadbalancer.servers = [{ url = "http://${gluetunIP}:8081"; }];
         sabnzbd.loadbalancer.servers = [{ url = "http://${gluetunIP}:8080"; }];
+        imageCache.loadbalancer.servers = [{ url = "http://127.0.0.1:8080"; }];
       };
     };
   };

@@ -54,7 +54,7 @@ in
   # ============================================================
   networking = {
     hostName = "nixnas";
-    # Static LAN address used by Cloudflare private DNS records and the
+    # Static LAN address used by Cloudflare public DNS records (wildcard A) and the
     # Tailscale subnet route. If the active NIC changes, update enp3s0 below.
     useDHCP = false;
     interfaces.enp3s0.ipv4.addresses = [{

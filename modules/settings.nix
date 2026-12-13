@@ -95,6 +95,7 @@
         jellyfin     = "lscr.io/linuxserver/jellyfin:12.4ubu2604-ls62";
         seerr        = "ghcr.io/seerr-team/seerr:v3.5.2";
         recyclarr    = "ghcr.io/recyclarr/recyclarr:9.0.0";
+        zot          = "ghcr.io/project-zot/zot:v2.1.24";
       };
     };
   };

@@ -32,6 +32,7 @@
         ./modules/traefik.nix
         ./modules/backup.nix
         ./modules/media
+        ./modules/image-cache.nix
       ];
     };
   };

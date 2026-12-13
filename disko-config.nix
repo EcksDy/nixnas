@@ -50,7 +50,7 @@
                 type = "filesystem";
                 format = "ext4";
                 mountpoint = "/apps";
-                mountOptions = [ "defaults" "noatime" ];
+                mountOptions = [ "defaults" "noatime" "prjquota" ];
               };
             };
           };

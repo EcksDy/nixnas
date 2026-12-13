@@ -45,11 +45,11 @@ for candidate in nvme1n1 nvme2n1 nvme3n1; do
     fi
 done
 
-SERVICES=("sshd" "docker" "smartd" "ugos-protect" "fail2ban" "fan-control" "tailscaled" "traefik")
-SVC_SHORT=("sshd" "docker" "smartd" "ugos"         "f2ban"   "fans"        "tscale"     "traefik")
+SERVICES=("sshd" "docker" "smartd" "ugos-protect" "fail2ban" "fan-control" "tailscaled" "traefik" "nginx")
+SVC_SHORT=("sshd" "docker" "smartd" "ugos"         "f2ban"   "fans"        "tscale"     "traefik"   "nginx")
 
 # Media stack containers to show (name:label)
-CONTAINERS=("gluetun" "qbittorrent" "sabnzbd" "prowlarr" "sonarr" "sonarr-anime" "radarr" "bazarr" "jellyfin" "seerr")
+CONTAINERS=("gluetun" "qbittorrent" "sabnzbd" "prowlarr" "sonarr" "sonarr-anime" "radarr" "bazarr" "jellyfin" "seerr" "zot")
 
 NIXOS_CONFIG="/etc/nixos"
 
@@ -244,6 +244,27 @@ render() {
     printf "  ${BLD}/${RST}     $(fmt "${r_total:-0}") "
     bar "${r_used:-0}" "${r_total:-1}" 22
     printf " Used ${BLD}$(fmt "${r_used:-0}")${RST} Free ${BGRN}$(fmt "${r_free:-0}")${RST}\n"
+    # Image-cache usage (du too heavy for the 5s refresh; 30s TTL)
+    local now_ts entry ns cap pct c used zot_gib=0
+    now_ts=$(date +%s)
+    if (( now_ts - CACHE_TS >= 30 )); then
+        CACHE_TS=$now_ts
+        for entry in "${CACHE_NS[@]}"; do
+            ns="${entry%%:*}"
+            CACHE_USED[$ns]=$(du -sb "/apps/image-cache/$ns" 2>/dev/null | cut -f1)
+            [[ -z "${CACHE_USED[$ns]}" ]] && CACHE_USED[$ns]=0
+        done
+    fi
+    printf "  ${BLD}cache${RST}  "
+    for entry in "${CACHE_NS[@]}"; do
+        ns="${entry%%:*}"; cap="${entry##*:}"
+        used=$(( ${CACHE_USED[$ns]:-0} / 1073741824 ))
+        zot_gib=$(( zot_gib + used ))
+        pct=$(( used * 100 / cap ))
+        c="$GRN"; (( pct >= 75 )) && c="$YLW"; (( pct >= 90 )) && c="$RED"
+        printf "${c}%s %d/%dG${RST} " "${ns%-images}" "$used" "$cap"
+    done
+    printf "${DIM}│ zot %d/80G${RST}\n" "$zot_gib"
 
     # DRIVES
     printf "\n"
@@ -313,6 +334,10 @@ render() {
 
 declare -A IO_R IO_W
 NET_RX="0.0"; NET_TX="0.0"; CPU_PCT=0
+# Image-cache namespaces dir:capGiB (D7 caps; enforced via ext4 project quota)
+CACHE_NS=("docker-images:20" "ghcr-images:20" "lscr-images:16" "k8s-images:12" "quay-images:12")
+declare -gA CACHE_USED
+CACHE_TS=0
 
 if $ONCE; then
     collect_io; render; exit 0
