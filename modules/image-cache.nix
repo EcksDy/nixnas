@@ -11,8 +11,10 @@
 #   one namespace dir per upstream.
 # - D7 caps: ext4 project quotas per namespace dir (20/20/16/12/12 GiB).
 #   The quota unit runs before docker.service so dirs carry project flags
-#   before Zot writes; /apps gets prjquota via remount if missing (the
-#   disko fstab entry only covers fresh installs).
+#   before Zot writes. prjquota is mount-time-only (the kernel refuses to
+#   enable it on a live remount): fstab carries it via disko, but an
+#   already-installed /apps needs `tune2fs -O project` + a fresh mount;
+#   until then the unit degrades to uncapped instead of failing.
 # - D10: nginx blocks every write verb on /v2/ — pulls only, no poisoning.
 #   Zot stays loopback-only; nginx is the single entrypoint.
 # ================================================================
@@ -41,7 +43,7 @@ let
 
   quotaScript = lib.concatMapStringsSep "\n" (ns: ''
     ${pkgs.e2fsprogs}/bin/chattr -p ${toString ns.id} +P /apps/image-cache/${ns.name}
-    ${pkgs.quota}/bin/setquota -P ${toString ns.id} 0 ${toString (ns.gib * 1048576)} 0 0 root
+    ${pkgs.quota}/bin/setquota -P ${toString ns.id} 0 ${toString ns.gib}G 0 0 /apps
   '') namespaces;
 
   zotConfig = builtins.toJSON {
@@ -141,10 +143,18 @@ in
         echo "image-cache-quota: /apps not mounted" >&2
         exit 1
       fi
-      # prjquota may be missing on an already-installed /apps (the disko
-      # fstab entry only applies at install time); remount once if needed.
-      if ! awk '$2 == "/apps" && $4 !~ /(^|,)prjquota(,|$)/ { found = 1 } END { exit found }' /proc/mounts; then
-        ${pkgs.util-linux}/bin/mount -o remount,prjquota /apps
+      # prjquota is mount-time-only: the kernel refuses to enable it on a
+      # live remount. When absent, run uncapped (pulls keep working,
+      # maxRepoBytes still limits per-repo growth) and print the one-shot
+      # enablement recipe; exit 0 so nixos-rebuild switch never fails here.
+      if ! ${pkgs.gnugrep}/bin/grep ' /apps ' /proc/mounts | ${pkgs.gnugrep}/bin/grep -q prjquota; then
+        echo "image-cache-quota: prjquota NOT enabled on /apps - size caps not enforced" >&2
+        echo "  one-shot enablement (all containers down ~1 min, docker root is /apps/docker):" >&2
+        echo "    sudo tune2fs -O project /dev/nvme0n1p3" >&2
+        echo "    sudo systemctl stop docker; sudo umount /apps; sudo mount /apps; sudo systemctl start docker" >&2
+        echo "    sudo systemctl restart image-cache-quota" >&2
+        mkdir -p /apps/image-cache
+        exit 0
       fi
       mkdir -p /apps/image-cache
     '' + quotaScript;
