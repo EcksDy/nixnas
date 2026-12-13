@@ -40,7 +40,7 @@ let
         imageCache = {
           rule = "Host(`cache.${cfg.domain}`)";
           entrypoints = [ "websecure" ];
-          service = "image-cache";
+          service = "imageCache";
           tls.certresolver = "cloudflare";
         };
       };
