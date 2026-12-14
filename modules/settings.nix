@@ -81,20 +81,23 @@
         Pinned container image references (repo:tag). Pin to specific tags for
         reproducible rebuilds; bump deliberately. Update tags then rebuild.
       '';
+      # Media images pull through the LAN image cache (host must match the
+      # cache.<domain> router in modules/traefik.nix). Zot itself stays
+      # direct so the cache engine can always bootstrap.
       default = {
-        gluetun      = "qmcgaw/gluetun:v3.41.3";
-        socketProxy  = "lscr.io/linuxserver/socket-proxy:3.4.9-r0-ls109";
-        qbittorrent  = "lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491";
-        sabnzbd      = "lscr.io/linuxserver/sabnzbd:5.1.3-ls284";
-        sonarr       = "lscr.io/linuxserver/sonarr:4.0.20.3014-ls8";
-        radarr       = "lscr.io/linuxserver/radarr:7.0.3.10918-ls329";
-        lidarr       = "lscr.io/linuxserver/lidarr:3.1.0";
-        prowlarr     = "lscr.io/linuxserver/prowlarr:3.1.0.5799-ls171";
-        bazarr       = "lscr.io/linuxserver/bazarr:v1.6.2-ls375";
-        flaresolverr = "ghcr.io/flaresolverr/flaresolverr:v3.5.2";
-        jellyfin     = "lscr.io/linuxserver/jellyfin:12.4ubu2604-ls62";
-        seerr        = "ghcr.io/seerr-team/seerr:v3.5.2";
-        recyclarr    = "ghcr.io/recyclarr/recyclarr:9.0.0";
+        gluetun      = "cache.8004228.xyz/docker-images/qmcgaw/gluetun:v3.41.3";
+        socketProxy  = "cache.8004228.xyz/lscr-images/linuxserver/socket-proxy:3.4.9-r0-ls109";
+        qbittorrent  = "cache.8004228.xyz/lscr-images/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491";
+        sabnzbd      = "cache.8004228.xyz/lscr-images/linuxserver/sabnzbd:5.1.3-ls284";
+        sonarr       = "cache.8004228.xyz/lscr-images/linuxserver/sonarr:4.0.20.3014-ls8";
+        radarr       = "cache.8004228.xyz/lscr-images/linuxserver/radarr:7.0.3.10918-ls329";
+        lidarr       = "cache.8004228.xyz/lscr-images/linuxserver/lidarr:3.1.0";
+        prowlarr     = "cache.8004228.xyz/lscr-images/linuxserver/prowlarr:3.1.0.5799-ls171";
+        bazarr       = "cache.8004228.xyz/lscr-images/linuxserver/bazarr:v1.6.2-ls375";
+        flaresolverr = "cache.8004228.xyz/ghcr-images/flaresolverr/flaresolverr:v3.5.2";
+        jellyfin     = "cache.8004228.xyz/lscr-images/linuxserver/jellyfin:12.4ubu2604-ls62";
+        seerr        = "cache.8004228.xyz/ghcr-images/seerr-team/seerr:v3.5.2";
+        recyclarr    = "cache.8004228.xyz/ghcr-images/recyclarr/recyclarr:9.0.0";
         zot          = "ghcr.io/project-zot/zot:v2.1.24";
       };
     };

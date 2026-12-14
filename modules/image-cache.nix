@@ -27,7 +27,7 @@ let
   namespaces = [
     { name = "docker-images"; gib = 20; id = 88001; url = "https://registry-1.docker.io"; }
     { name = "ghcr-images";   gib = 20; id = 88002; url = "https://ghcr.io"; }
-    { name = "lscr-images";   gib = 16; id = 88003; url = "https://lcr.io"; }
+    { name = "lscr-images";   gib = 16; id = 88003; url = "https://lscr.io"; }
     { name = "k8s-images";    gib = 12; id = 88004; url = "https://registry.k8s.io"; }
     { name = "quay-images";   gib = 12; id = 88005; url = "https://quay.io"; }
   ];
