@@ -14,7 +14,7 @@
   #   3. ignore_resource_conflict=1  → driver-level ACPI override
   #
   # Channel mapping (DXP4800 Plus):
-  #   pwm2 → fan2  (HDD cage / front fans)  – managed by hdd-fan-control daemon
+  #   pwm2 → fan2  (HDD cage / front fans)  – chip auto mode; floor raised at night (hdd-fan-night)
   #   pwm3 → fan3  (system / rear fan)      – constant manual value (see below)
   #   pwm4, pwm5   (no readable fan sensor, likely auxiliary)
   # ============================================================
@@ -55,7 +55,7 @@
   boot.kernelModules = [ "it87" ];
 
   # Initialise fan channels after module loads.
-  #   pwm2 → auto (will be overridden to manual by hdd-fan-control.service)
+  #   pwm2 → auto (CPU-temp curve; hdd-fan-night raises its floor overnight)
   #   pwm3 → manual constant (prevents IT8613 auto-mode fan cycling at idle:
   #          the chip stops the fan below a CPU temp threshold, CPU warms
   #          1-2°C without airflow, chip restarts fan → audible ~10s cycling.
@@ -87,5 +87,35 @@
       echo "ERROR: it8613 hwmon device not found after 10 attempts!" >&2
       exit 1
     '';
+  };
+
+  # Night fan floor: 01:00-09:00 the unlimited qBittorrent window keeps the HDD
+  # at 55-56 °C (smartd limit 55). Raise the chip's auto-mode floor for pwm2
+  # (51 ≈ 1350 rpm → 70 ≈ 1900 rpm); the CPU-driven curve above it is unchanged.
+  # Runs every 15 min so boots and missed edges converge to the right value.
+  systemd.services.hdd-fan-night = {
+    description = "Raise HDD fan floor during the overnight download window";
+    after = [ "fan-control.service" ];
+    serviceConfig.Type = "oneshot";
+    script = ''
+      hour=$(date +%-H)
+      if [ "$hour" -ge 1 ] && [ "$hour" -lt 9 ]; then floor=70; else floor=51; fi
+      for hwmon in /sys/class/hwmon/hwmon*; do
+        [ "$(cat "$hwmon/name" 2>/dev/null)" = "it8613" ] || continue
+        [ "$(cat "$hwmon/pwm2_auto_start")" = "$floor" ] && exit 0
+        echo "$floor" > "$hwmon/pwm2_auto_start"
+        echo "pwm2 auto floor -> $floor"
+        exit 0
+      done
+      echo "it8613 hwmon device not found" >&2
+      exit 1
+    '';
+  };
+  systemd.timers.hdd-fan-night = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "*:0/15";
+      OnBootSec = "1min";
+    };
   };
 }
