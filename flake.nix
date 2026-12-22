@@ -32,7 +32,7 @@
         ./modules/traefik.nix
         ./modules/backup.nix
         ./modules/media
-        ./modules/image-cache.nix
+        # ./modules/image-cache.nix  # shelved: Zot cache off; also see traefik.nix + settings.nix images
       ];
     };
   };
