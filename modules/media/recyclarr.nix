@@ -83,6 +83,16 @@ let
             assign_scores_to:
               - name: "[Anime] Remux-1080p"
                 score: 5000
+          # Nothing in the name suggests English (no trusted group, no dual-audio or
+          # multi-sub label). Single episodes fall below the minimum score; packs
+          # stay possible as a last resort and arr-require-english checks the files.
+          # shortcut: group list is a snapshot of the TRaSH anime/remux tiers,
+          # refresh custom-formats/no-sign-of-english.json if good groups get hit.
+          - trash_ids:
+              - nixnas-no-sign-of-english
+            assign_scores_to:
+              - name: "[Anime] Remux-1080p"
+                score: -2000
           # Optional English dub: a nudge of about one release-group tier.
           - trash_ids:
               - 418f50b10f1907201b6cfdf881f467b7 # Anime Dual Audio
@@ -104,6 +114,15 @@ let
   '';
 
   ymlFile = pkgs.writeText "recyclarr.yml" recyclarrYml;
+
+  # Our own custom formats, next to the TRaSH ones.
+  settingsFile = pkgs.writeText "recyclarr-settings.yml" ''
+    resource_providers:
+      - name: nixnas-sonarr
+        type: custom-formats
+        path: /custom-formats
+        service: sonarr
+  '';
 in
 {
   virtualisation.oci-containers.containers.recyclarr = ml.onNet {
@@ -119,6 +138,8 @@ in
     volumes = [
       "${cfg.appsDir}/recyclarr:/config"
       "${ymlFile}:/config/recyclarr.yml:ro"
+      "${settingsFile}:/config/settings.yml:ro"
+      "${./custom-formats}:/custom-formats:ro"
     ];
   };
 
