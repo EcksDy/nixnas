@@ -92,6 +92,33 @@ if [ "$rest" != "[]" ]; then
     --data-urlencode "deleteFiles=true" >/dev/null
 fi
 
+# Import episodes Sonarr downloaded but blocked only because it misread the
+# pack's name ("was not found in the grabbed release"). Limited to regular-season
+# episodes that have no file yet, so nothing in the library is replaced.
+import_blocked() {
+  local name="$1" url="$2" key="$3" id sid title have files
+  arr_api "$key" GET "${url}/api/v3/queue?page=1&pageSize=5000" | jq -r '
+      [.records[] | select(.trackedDownloadState == "importBlocked" and .seriesId != null and .downloadId != null)
+        | select([.statusMessages[]?.messages[]?] | any(contains("was not found in the grabbed release")))]
+      | unique_by(.downloadId)[] | [.downloadId, .seriesId, .title] | @tsv' \
+  | while IFS=$'\t' read -r id sid title; do
+      have="$(arr_api "$key" GET "${url}/api/v3/episode?seriesId=${sid}" </dev/null | jq -c '[.[] | select(.hasFile) | .id]')"
+      files="$(arr_api "$key" GET "${url}/api/v3/manualimport?downloadId=${id}&filterExistingFiles=false" </dev/null \
+        | jq -c --argjson have "$have" --argjson sid "$sid" --arg d "$id" '
+          [.[] | select((.episodes | length) > 0
+              and (.episodes | all(.seasonNumber > 0 and (.id as $e | $have | index($e) | not)))
+              and (.rejections | all(.reason | contains("was not found in the grabbed release"))))
+            | {path, seriesId: $sid, episodeIds: [.episodes[].id], quality, languages, releaseGroup, downloadId: $d}]')"
+      [ "$files" != "[]" ] || continue
+      if [ "${DRY_RUN:-0}" = 1 ]; then log "qbit-clean: ${name}: would import $(jq length <<<"$files") missing episode(s) from: ${title}"; continue; fi
+      arr_api "$key" POST "${url}/api/v3/command" -H 'Content-Type: application/json' \
+        -d "$(jq -c '{name: "ManualImport", importMode: "copy", files: .}' <<<"$files")" </dev/null >/dev/null
+      log "qbit-clean: ${name}: importing $(jq length <<<"$files") missing episode(s) from: ${title}"
+    done
+}
+import_blocked Sonarr http://172.20.0.10:8989 "${SONARR_API_KEY:-}" || log "qbit-clean: Sonarr blocked-import step failed"
+import_blocked Sonarr-Anime http://172.20.0.11:8989 "${SONARR_ANIME_API_KEY:-}" || log "qbit-clean: Sonarr-Anime blocked-import step failed"
+
 # Finished torrents that Sonarr/Radarr will not remove themselves (import
 # blocked, series moved to the other instance, or rejected for missing English
 # subtitles). Delete one only when the library has everything in it: each video
