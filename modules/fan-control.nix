@@ -91,7 +91,8 @@
 
   # Night fan floor: 01:00-09:00 the unlimited qBittorrent window keeps the HDD
   # at 55-56 °C (smartd limit 55). Raise the chip's auto-mode floor for pwm2
-  # (51 ≈ 1350 rpm → 70 ≈ 1900 rpm); the CPU-driven curve above it is unchanged.
+  # (51 → 80 of 255; 70 still let it reach 58 °C). The CPU-driven curve above it
+  # is unchanged.
   # Runs every 15 min so boots and missed edges converge to the right value.
   systemd.services.hdd-fan-night = {
     description = "Raise HDD fan floor during the overnight download window";
@@ -99,7 +100,7 @@
     serviceConfig.Type = "oneshot";
     script = ''
       hour=$(date +%-H)
-      if [ "$hour" -ge 1 ] && [ "$hour" -lt 9 ]; then floor=70; else floor=51; fi
+      if [ "$hour" -ge 1 ] && [ "$hour" -lt 9 ]; then floor=80; else floor=51; fi
       for hwmon in /sys/class/hwmon/hwmon*; do
         [ "$(cat "$hwmon/name" 2>/dev/null)" = "it8613" ] || continue
         [ "$(cat "$hwmon/pwm2_auto_start")" = "$floor" ] && exit 0
