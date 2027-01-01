@@ -121,6 +121,10 @@ journalctl -u arr-reconcile.service -f
 > unexpectedly.
 
 > **Torrent seeding:** qBittorrent stops torrents at ratio `2.0`; all Sonarr/Sonarr-Anime/Radarr clients then remove completed downloads from qBittorrent. SABnzbd completed-download cleanup is also enabled when SABnzbd is configured.
+>
+> Finished torrents the apps will not remove (import blocked, or the series moved to the other Sonarr) are deleted by `qbit-clean-stuck-metadata` once every video in them is in the library; anything else is kept and logged as `KEPT`.
+>
+> **English subtitles:** `arr-require-english` (hourly) checks imported episodes. If every subtitle track is labelled and none is English, it deletes the file, blocklists the release, and Sonarr searches again. An English dub is optional: dual-audio anime releases get a small score bonus.
 - **Recyclarr** (`modules/media/recyclarr.nix`) — TRaSH quality profiles / custom formats,
   rendered declaratively from Nix and mounted as `/config/recyclarr.yml`; keys via
   `!env_var`. Uses Recyclarr v8 guide-backed quality profiles by TRaSH ID and syncs daily.

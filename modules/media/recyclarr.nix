@@ -83,6 +83,12 @@ let
             assign_scores_to:
               - name: "[Anime] Remux-1080p"
                 score: 5000
+          # Optional English dub: a nudge of about one release-group tier.
+          - trash_ids:
+              - 418f50b10f1907201b6cfdf881f467b7 # Anime Dual Audio
+            assign_scores_to:
+              - name: "[Anime] Remux-1080p"
+                score: 101
 
     radarr:
       radarr-main:

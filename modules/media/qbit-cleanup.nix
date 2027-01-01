@@ -5,7 +5,11 @@
 # after 30 min, stalled with no activity for 24 h, or completed fakes with no
 # importable files). Torrents tracked by
 # Sonarr/Radarr go through their queue with blocklist + redownload, so the app
-# immediately searches for another release.
+# immediately searches for another release. Also removes torrents that finished
+# seeding but that Sonarr/Radarr will not remove, once the library has their files.
+#
+# arr-require-english (hourly): rejects episodes whose subtitles do not include
+# English and lets Sonarr find another release.
 #
 # arr-missing-search (every 2 days): Sonarr/Radarr only search on add and via
 # RSS, so episodes/movies missed by dead torrents, indexer outages, or offline
@@ -21,7 +25,7 @@ lib.mkIf hasSecret {
     description = "Remove dead qBittorrent torrents and let Sonarr/Radarr retry";
     after = [ "docker-qbittorrent.service" ];
     wants = [ "docker-qbittorrent.service" ];
-    path = [ pkgs.curl pkgs.jq pkgs.coreutils ];
+    path = [ pkgs.curl pkgs.jq pkgs.coreutils pkgs.findutils pkgs.gnugrep ];
     serviceConfig = {
       Type = "oneshot";
       User = "media";
@@ -39,6 +43,25 @@ lib.mkIf hasSecret {
     timerConfig = {
       OnBootSec = "10min";
       OnUnitActiveSec = "30min";
+      Persistent = true;
+    };
+  };
+
+  systemd.services.arr-require-english = {
+    description = "Reject episodes without English subtitles";
+    path = [ pkgs.curl pkgs.jq pkgs.coreutils pkgs.ffmpeg-headless ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "media";
+      Group = "media";
+    };
+    script = builtins.readFile ../../scripts/arr-require-english.sh;
+  };
+
+  systemd.timers.arr-require-english = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnCalendar = "hourly";
       Persistent = true;
     };
   };

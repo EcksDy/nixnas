@@ -91,3 +91,47 @@ if [ "$rest" != "[]" ]; then
     --data-urlencode "hashes=$(jq -r 'map(.hash | ascii_downcase) | join("|")' <<<"$rest")" \
     --data-urlencode "deleteFiles=true" >/dev/null
 fi
+
+# Finished torrents that Sonarr/Radarr will not remove themselves (import
+# blocked, series moved to the other instance, or rejected for missing English
+# subtitles). Delete one only when the library has everything in it: each video
+# is hardlinked into the library, or the app has a file for every episode/movie
+# in it (an upgrade replaced the link). Anything else is kept and logged.
+in_library() {
+  local path="$1" title="$2" videos unlinked app url key
+  videos="$(find "$path" -type f \( -iname '*.mkv' -o -iname '*.mp4' -o -iname '*.avi' -o -iname '*.ts' \) \
+    ! -iname '*sample*' -printf '%n\n')" || return 1
+  [ -n "$videos" ] || return 1
+  unlinked="$(grep -cx 1 <<<"$videos" || true)"
+  [ "$unlinked" -gt 0 ] || return 0
+  for app in \
+    "http://172.20.0.10:8989|${SONARR_API_KEY:-}" \
+    "http://172.20.0.11:8989|${SONARR_ANIME_API_KEY:-}" \
+    "http://172.20.0.12:7878|${RADARR_API_KEY:-}"; do
+    IFS='|' read -r url key <<<"$app"
+    [ -n "$key" ] || continue
+    arr_api "$key" GET "${url}/api/v3/parse" -G --data-urlencode "title=${title}" </dev/null \
+      | jq -e --argjson n "$(wc -l <<<"$videos")" '
+          ((.episodes // []) | length >= $n and all(.hasFile))
+          or ($n == 1 and .movie.hasFile == true)' >/dev/null && return 0
+  done
+  return 1
+}
+
+# One idle hour leaves normal removals to Sonarr/Radarr.
+# shellcheck disable=SC2016
+finished="$(qbit_api GET torrents/info | jq -r --argjson now "$now" '.[]
+  | select(.state == "stoppedUP" and .progress == 1 and .max_ratio >= 0
+      and .ratio >= .max_ratio - 0.001 and ($now - .last_activity) >= 3600)
+  | [.hash, (.tags | split(", ") | index("rejected") != null), .content_path, .name] | @tsv')"
+while IFS=$'\t' read -r hash rejected path title; do
+  [ -n "$hash" ] || continue
+  if [ "$rejected" != true ] && ! in_library "$path" "$title"; then
+    log "qbit-clean: KEPT, finished but not fully in the library: ${title}"
+  elif [ "${DRY_RUN:-0}" = 1 ]; then
+    log "qbit-clean: would remove finished: ${title}"
+  else
+    qbit_api POST torrents/delete --data-urlencode "hashes=${hash}" -d deleteFiles=true </dev/null >/dev/null
+    log "qbit-clean: removed finished: ${title}"
+  fi
+done <<<"$finished"
